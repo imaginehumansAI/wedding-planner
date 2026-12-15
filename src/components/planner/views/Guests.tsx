@@ -183,7 +183,6 @@ export default function Guests() {
   const attention: [Exclude<Focus, "">, string][] = [
     ["waiting", "Haven't replied yet"],
     ["nomeal", "No meal chosen"],
-    ["unseated", "Not seated yet"],
     ["noinvite", "Invite not sent"],
   ];
   const subtitle = (x: Guest) => x.group || (x.notes ? x.notes.split("\n")[0] : "");
@@ -266,8 +265,6 @@ export default function Guests() {
             <ul className="list sides">
               <li><span><i className="dot s-bride" />{sideName(st, "Bride")}</span><b>{g.Bride}</b></li>
               <li><span><i className="dot s-groom" />{sideName(st, "Groom")}</span><b>{g.Groom}</b></li>
-              <li><span><i className="dot s-both" />Both of us</span><b>{g.Both}</b></li>
-              {g.unassignedSide > 0 && <li><span><i className="dot s-none" />Side not set</span><b>{g.unassignedSide}</b></li>}
               <li className="kids"><span>Children</span><b>{g.children}</b></li>
             </ul>
           </section>
