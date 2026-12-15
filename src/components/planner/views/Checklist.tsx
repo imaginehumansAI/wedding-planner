@@ -6,6 +6,7 @@ import type { Values } from "../FormDialog";
 import { IconEdit } from "../icons";
 import { newId, useStore } from "../store";
 import { Bar, PageHead } from "../ui";
+import { OwnerChip, ownerOptions } from "../people";
 
 export default function Checklist() {
   const { data, save, remove, openForm, toast, go } = useStore();
@@ -14,13 +15,14 @@ export default function Checklist() {
   today.setHours(0, 0, 0, 0);
 
   const edit = (task?: Task, phase: PhaseKey = "p24") => {
-    const row: Task = task ?? { id: newId(), text: "", phase, due: null, done: false };
+    const row: Task = task ?? { id: newId(), text: "", phase, due: null, done: false, owner: "" };
     openForm({
       title: task ? "Edit task" : "Add task",
       fields: [
         { k: "text", label: "Task", wide: true, required: true },
         { k: "phase", label: "When", type: "select", options: PHASES.map((p): [string, string] => [p.key, p.label]) },
         { k: "due", label: "Due date", type: "date" },
+        { k: "owner", label: "Who's doing it", type: "select", options: ownerOptions(data.settings) },
         { k: "done", label: "Done", type: "check" },
       ],
       initial: row as unknown as Values,
@@ -34,7 +36,7 @@ export default function Checklist() {
     const rows: Task[] = [];
     for (const p of PHASES)
       for (const text of SUGGESTED_TASKS[p.key])
-        if (!have.has(text.toLowerCase())) rows.push({ id: newId(), text, phase: p.key, due: suggestedDue(data.settings.weddingDate, p.daysBefore), done: false });
+        if (!have.has(text.toLowerCase())) rows.push({ id: newId(), text, phase: p.key, due: suggestedDue(data.settings.weddingDate, p.daysBefore), done: false, owner: "" });
     if (!rows.length) return toast("All the suggested tasks are already on your list.");
     await save("tasks", rows);
     toast(`Added ${rows.length} suggested tasks`);
@@ -70,6 +72,7 @@ export default function Checklist() {
                   <div key={x.id} className={`task${x.done ? " done" : ""}`}>
                     <input type="checkbox" checked={x.done} onChange={(e) => save("tasks", { ...x, done: e.target.checked })} aria-label={`Done: ${x.text}`} />
                     <span className="t">{x.text}{x.due && <span className={`small ${late ? "neg" : "muted"}`}> · {late ? "was due " : ""}{formatDate(x.due)}</span>}</span>
+                    {x.owner && <OwnerChip owner={x.owner} />}
                     <button className="icon-btn" onClick={() => edit(x)} aria-label={`Edit ${x.text}`}><IconEdit /></button>
                   </div>
                 );

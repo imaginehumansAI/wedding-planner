@@ -205,3 +205,10 @@ export function summarise(data: PlannerData, today = new Date()) {
     daysToGo: daysUntil(data.settings.weddingDate, today),
   };
 }
+
+/** Whole calendar months from today to the day (20 Aug from 16 Dec is 8). */
+export function monthsUntil(target: Date, today: Date): number {
+  let m = (target.getFullYear() - today.getFullYear()) * 12 + target.getMonth() - today.getMonth();
+  if (target.getDate() < today.getDate()) m--;
+  return Math.max(0, m);
+}

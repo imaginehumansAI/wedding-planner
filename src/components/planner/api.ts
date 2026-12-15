@@ -1,5 +1,5 @@
 "use client";
-import type { CollectionName, PlannerData, Settings } from "@/lib/types";
+import type { Activity, CollectionName, Person, PlannerData, Settings } from "@/lib/types";
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
@@ -20,5 +20,6 @@ export const api = {
   settings: (s: Settings) => call<Settings>("/api/settings", { method: "PUT", body: JSON.stringify(s) }),
   restore: (backup: unknown, mode: "merge" | "replace") =>
     call<{ data: PlannerData; skipped: number }>("/api/import", { method: "POST", body: JSON.stringify({ backup, mode }) }),
+  activity: (who: Person, text: string) => call<Activity>("/api/activity", { method: "POST", body: JSON.stringify({ who, text }) }),
   logout: () => fetch("/api/logout", { method: "POST" }),
 };

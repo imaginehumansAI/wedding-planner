@@ -1,5 +1,8 @@
 export type Side = "" | "Bride" | "Groom" | "Both";
 export type Rsvp = "" | "Yes" | "No";
+/** Who is using the app on this device, and who looks after a task. Names come from settings. */
+export type Person = "" | "Bride" | "Groom";
+export type Owner = "" | "Bride" | "Groom" | "Both";
 export type PhaseKey = "p24" | "p10" | "p8" | "p6" | "p3" | "p1" | "w3" | "w1";
 export type SectionKey = "pre" | "cer" | "rec";
 
@@ -67,7 +70,15 @@ export interface Task {
   phase: PhaseKey;
   due: string | null;
   done: boolean;
+  owner: Owner;
   createdAt?: string;
+}
+
+export interface Activity {
+  id: string;
+  who: Person;
+  text: string;
+  createdAt: string;
 }
 
 export interface DayEvent {
@@ -85,6 +96,7 @@ export interface PlannerData {
   tables: SeatingTable[];
   tasks: Task[];
   events: DayEvent[];
+  activity: Activity[];
 }
 
 export type CollectionName = "expenses" | "guests" | "tables" | "tasks" | "events";
