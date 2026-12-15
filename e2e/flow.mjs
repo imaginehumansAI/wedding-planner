@@ -8,7 +8,8 @@ const b = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/u
 const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
 const errors = [];
 p.on("pageerror", (e) => errors.push(e.message));
-const table = (name) => p.locator(".tables .card").filter({ has: p.locator("h3", { hasText: new RegExp(`^${name}$`) }) });
+const rt = (name) => p.locator(`.sd .rtable[aria-label^="${name},"]`);
+const panel = () => p.locator(".sd .s-panel").first();
 const step = (name) => console.log(`✓ ${name}`);
 
 try {
@@ -39,9 +40,13 @@ try {
   await p.waitForTimeout(800);
   await p.reload();
   await p.waitForTimeout(800);
+  await p.setViewportSize({ width: 1440, height: 1000 });
   await p.goto(`${BASE}/#seating`);
   await p.waitForTimeout(600);
-  assert.match(await table("Table 3").textContent(), /2 of 8 seats.*Test Cousin/s);
+  await rt("Table 3").click();
+  assert.match(await panel().textContent(), /2 of 8 seats taken.*Test Cousin/s);
+  assert.match(await rt("Table 3").getAttribute("aria-label"), /2 of 8 seats taken/);
+  await p.setViewportSize({ width: 390, height: 844 });
   step("a new guest with a child takes 2 seats and is saved");
 
   await p.setViewportSize({ width: 1440, height: 1000 });
@@ -61,23 +66,42 @@ try {
   assert.equal(await p.locator(".g-side li:has-text('Both of us')").count(), 0);
   await p.setViewportSize({ width: 390, height: 844 });
   step("guests page: invite-not-sent filter and bulk 'mark invite sent' work");
+  await p.setViewportSize({ width: 1440, height: 1000 });
   await p.goto(`${BASE}/#seating`);
   await p.waitForTimeout(600);
 
-  await p.click("text=Remove from table");
+  await p.click(".sd button:has-text('Remove from table')");
   await p.waitForTimeout(600);
-  assert.equal(await p.locator("text=Worth a look").count(), 0);
+  assert.equal(await p.locator(".sd :text(\"Can't come but still seated\")").count(), 0);
   step("a guest who declined can be taken off their table");
 
-  await p.click("[aria-label='Edit Table 4']");
+  await rt("Table 4").click();
+  await p.click(".sd [aria-label='Edit Table 4']");
   await p.click("dialog button:has-text('Delete table')");
   await p.click("dialog button.danger:has-text('Delete table')");
   await p.waitForTimeout(600);
   assert.match(await p.locator(".toast").textContent(), /Table 4 deleted/);
   await p.click(".toast button");
   await p.waitForTimeout(800);
-  assert.equal(await table("Table 4").count(), 1);
+  assert.equal(await rt("Table 4").count(), 1);
   step("deleting a table can be undone");
+
+  await p.click(".to-seat-row:has-text('Nimal Silva')");
+  await rt("Table 4").click();
+  await p.waitForTimeout(800);
+  assert.match(await p.locator(".toast").textContent(), /Nimal Silva is at Table 4/);
+  assert.match(await panel().textContent(), /Table 4.*Nimal Silva/s);
+  assert.equal(await p.locator(".to-seat-row:has-text('Nimal Silva')").count(), 0);
+  await p.click(".sd [aria-label='Remove Nimal Silva from Table 4']");
+  await p.waitForTimeout(600);
+  assert.equal(await p.locator(".to-seat-row:has-text('Nimal Silva')").count(), 1);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForTimeout(300);
+  const who = (await p.locator(".sm-banner .txt b").textContent()).trim();
+  await p.locator(".sm-view .rtable").nth(1).click();
+  await p.waitForTimeout(800);
+  assert.match(await p.locator(".toast").textContent(), new RegExp(`${who} is at`));
+  step("seating: pick a guest then a table, remove, and the phone 'tap a table' banner");
 
   await p.goto(`${BASE}/#budget`);
   await p.waitForTimeout(500);
