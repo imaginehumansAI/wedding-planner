@@ -1,0 +1,12 @@
+const P = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, viewBox: "0 0 24 24", "aria-hidden": true };
+export const IconHome = () => (<svg {...P}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" /></svg>);
+export const IconWallet = () => (<svg {...P}><rect x="3" y="6" width="18" height="13" rx="3" /><path d="M16 12.5h2M3 9.5h18" /></svg>);
+export const IconGuests = () => (<svg {...P}><circle cx="9" cy="9" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="17" cy="9.5" r="2.5" /><path d="M16 14.2A4.5 4.5 0 0 1 21 18.5" /></svg>);
+export const IconTable = () => (<svg {...P}><circle cx="12" cy="12" r="4" /><circle cx="12" cy="4" r="1.5" /><circle cx="12" cy="20" r="1.5" /><circle cx="4" cy="12" r="1.5" /><circle cx="20" cy="12" r="1.5" /></svg>);
+export const IconCheck = () => (<svg {...P}><rect x="4" y="4" width="16" height="16" rx="4" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg>);
+export const IconClock = () => (<svg {...P}><circle cx="12" cy="12" r="8" /><path d="M12 8v4l2.5 2" /></svg>);
+export const IconSettings = () => (<svg {...P}><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" /></svg>);
+export const IconEdit = () => (<svg {...P}><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg>);
+export const IconClose = () => (<svg {...P}><path d="M6 6l12 12M18 6 6 18" /></svg>);
+export const IconSpark = () => (<svg {...P}><path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z" /></svg>);
+export const IconSend = () => (<svg {...P}><path d="M4 12 20 4l-6 16-3-7-7-1Z" /></svg>);
