@@ -5,17 +5,16 @@ import type { CollectionName, DayEvent, Expense, Guest, PlannerData, SeatingTabl
 
 let client: SupabaseClient | null = null;
 
-/** Server-only Supabase client. The x-app-key header is what row level security checks. */
+/**
+ * Server-only Supabase client using the project's secret key. The browser never
+ * gets this key; browser-facing database roles have no access to any table.
+ */
 export function db(): SupabaseClient {
   if (client) return client;
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-  const appKey = process.env.SUPABASE_APP_KEY;
-  if (!url || !key || !appKey) throw new Error("Database settings are missing (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_APP_KEY).");
-  client = createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { "x-app-key": appKey } },
-  });
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error("Database settings are missing (SUPABASE_URL, SUPABASE_SECRET_KEY).");
+  client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   return client;
 }
 

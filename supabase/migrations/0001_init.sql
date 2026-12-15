@@ -1,5 +1,6 @@
 -- Wedding planner schema.
--- Access model: the browser never talks to Supabase. The Next.js server calls the
+-- (The access model below was replaced in 0002: the server now uses Supabase's secret key.)
+-- Original access model: the browser never talks to Supabase. The Next.js server calls the
 -- Data API with the project's publishable key plus a private "x-app-key" header.
 -- Row level security only lets a request through when that header's SHA-256
 -- matches the hash stored in private.app_keys, so the publishable key alone

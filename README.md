@@ -10,12 +10,12 @@ A private wedding planner for two: budget, guests, seating, checklist and the we
 ## How it fits together
 
 ```
-Browser ──(password cookie)──> Next.js route handlers ──(publishable key + x-app-key)──> Supabase
+Browser ──(password cookie)──> Next.js route handlers ──(secret key)──> Supabase
                                          └──> Claude API (planner data + question)
 ```
 
-- **Login.** One shared password in `APP_PASSWORD`. Signing in sets an HttpOnly cookie signed with a key derived from `APP_PASSWORD` and `SESSION_SECRET`, valid for 30 days. Changing either variable in Vercel (and redeploying) signs everyone out.
-- **Database access.** The browser never talks to Supabase. The server calls the Data API with the publishable key and a secret `x-app-key` header. Row level security on every table only allows a request whose `x-app-key` hashes (SHA-256) to a value in `private.app_keys`. The publishable key on its own can read and change nothing.
+- **Login.** One shared password in `APP_PASSWORD`. Signing in sets an HttpOnly cookie signed with a key derived from `APP_PASSWORD` (and `SESSION_SECRET` if set), valid for 30 days. Changing the password in Vercel (and redeploying) signs everyone out.
+- **Database access.** The browser never talks to Supabase. Only the server does, with the project's secret key (`SUPABASE_SECRET_KEY`). Row level security is on for every table with no policies, and the browser-facing roles (`anon`, `authenticated`) have no table privileges, so the public publishable key can read and change nothing.
 - **Claude.** `POST /api/assistant` loads the latest saved data, builds a plain-text snapshot (`src/lib/assistant/prompt.ts`), and streams Claude's answer. The fixed system prompt comes first so it can be prompt-cached; the data snapshot follows. Guest emails, phones and addresses are left out of the snapshot. Claude can read but not change the planner.
 
 ## Calculations (same as the sheet)
@@ -36,15 +36,13 @@ All in `src/lib/calc.ts`, with tests in `tests/`:
 
 ## Environment variables
 
-See `.env.example`. In Vercel set `APP_PASSWORD`, `SESSION_SECRET`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_APP_KEY` and `ANTHROPIC_API_KEY` for Production and Preview.
+See `.env.example`. In Vercel, set these for Production and Preview: `APP_PASSWORD`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, and optionally `SESSION_SECRET`.
 
 ### Rotating secrets
 
-- **Password:** change `APP_PASSWORD` in Vercel, then redeploy.
-- **Database app key:** generate a new random value, insert its SHA-256 into `private.app_keys`, update `SUPABASE_APP_KEY` in Vercel, redeploy, then delete the old hash.
-  ```sql
-  insert into private.app_keys (key_hash, label) values (encode(extensions.digest('NEW_KEY', 'sha256'), 'hex'), 'vercel-2027');
-  ```
+- **Password:** change `APP_PASSWORD` in Vercel, then redeploy. Everyone is signed out.
+- **Supabase secret key:** create a new secret key in Supabase (Project Settings > API Keys), put it in `SUPABASE_SECRET_KEY` in Vercel, redeploy, then delete the old key in Supabase.
+- **Claude key:** replace `ANTHROPIC_API_KEY` in Vercel and redeploy.
 
 ## Development
 
