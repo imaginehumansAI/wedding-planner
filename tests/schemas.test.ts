@@ -9,6 +9,10 @@ describe("input validation", () => {
   it("rounds amounts to cents and treats blanks as empty", () => {
     expect(expenseSchema.parse({ description: "x", actual: "10.005", planned: "" })).toMatchObject({ actual: 10.01, planned: null });
   });
+  it("older guest rows and backups without a family or group still load", () => {
+    expect(guestSchema.parse({ name: "Danushka Perera" }).group).toBe("");
+    expect(guestSchema.parse({ name: "Danushka Perera", group: "Perera family" }).group).toBe("Perera family");
+  });
   it("guest defaults and limits", () => {
     expect(guestSchema.parse({ name: " Priya " })).toMatchObject({ name: "Priya", children: 0, tableId: null, country: "Australia" });
     expect(guestSchema.safeParse({ name: "x", children: -1 }).success).toBe(false);

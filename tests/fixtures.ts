@@ -8,7 +8,7 @@ export const expense = (o: Partial<Expense>): Expense => ({
   vendor: "", phone: "", address: "", notes: "", ...o,
 });
 export const guest = (o: Partial<Guest>): Guest => ({
-  id: crypto.randomUUID(), name: "", side: "", children: 0, tableId: null, rsvp: "", meal: "", diet: "",
+  id: crypto.randomUUID(), name: "", group: "", side: "", children: 0, tableId: null, rsvp: "", meal: "", diet: "",
   email: "", phone: "", address: "", state: "", country: "Australia", zip: "", saveTheDate: false, inviteSent: false, notes: "", ...o,
 });
 export const table = (o: Partial<SeatingTable>): SeatingTable => ({ id: crypto.randomUUID(), name: "", capacity: null, sortOrder: 0, notes: "", ...o });

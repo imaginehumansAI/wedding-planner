@@ -74,8 +74,8 @@ export default function Assistant() {
 
   if (!open)
     return (
-      <button className="btn lg ask-fab" onClick={() => setOpen(true)}>
-        <IconSpark /> Ask Claude
+      <button className="btn lg ask-fab" aria-label="Ask Claude" onClick={() => setOpen(true)}>
+        <IconSpark /> <span className="fab-label">Ask Claude</span>
       </button>
     );
 

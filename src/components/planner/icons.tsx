@@ -10,3 +10,6 @@ export const IconEdit = () => (<svg {...P}><path d="M4 20h4L19 9l-4-4L4 16v4Z" /
 export const IconClose = () => (<svg {...P}><path d="M6 6l12 12M18 6 6 18" /></svg>);
 export const IconSpark = () => (<svg {...P}><path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z" /></svg>);
 export const IconSend = () => (<svg {...P}><path d="M4 12 20 4l-6 16-3-7-7-1Z" /></svg>);
+export const IconMore = () => (<svg {...P}><circle cx="5.5" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="18.5" cy="12" r="1.4" fill="currentColor" /></svg>);
+export const IconPlus = () => (<svg {...P}><path d="M12 5v14M5 12h14" /></svg>);
+export const IconSearch = () => (<svg {...P}><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>);

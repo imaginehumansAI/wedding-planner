@@ -49,7 +49,7 @@ export const mapFromDb = {
     notes: String(r.notes ?? ""), createdAt: String(r.created_at ?? ""),
   }),
   guests: (r: Row): Guest => ({
-    id: String(r.id), name: String(r.name ?? ""), side: (r.side as Guest["side"]) ?? "",
+    id: String(r.id), name: String(r.name ?? ""), group: String(r.group_name ?? ""), side: (r.side as Guest["side"]) ?? "",
     children: Number(r.children ?? 0), tableId: (r.table_id as string) ?? null, rsvp: (r.rsvp as Guest["rsvp"]) ?? "",
     meal: String(r.meal ?? ""), diet: String(r.diet ?? ""), email: String(r.email ?? ""), phone: String(r.phone ?? ""),
     address: String(r.address ?? ""), state: String(r.state ?? ""), country: String(r.country ?? ""), zip: String(r.zip ?? ""),
@@ -78,7 +78,7 @@ export const mapToDb = {
     paid: e.paid, vendor: e.vendor, phone: e.phone, address: e.address, notes: e.notes,
   }),
   guests: (g: Partial<Guest>): Row => ({
-    id: g.id, name: g.name, side: g.side, children: g.children, table_id: g.tableId, rsvp: g.rsvp, meal: g.meal,
+    id: g.id, name: g.name, group_name: g.group, side: g.side, children: g.children, table_id: g.tableId, rsvp: g.rsvp, meal: g.meal,
     diet: g.diet, email: g.email, phone: g.phone, address: g.address, state: g.state, country: g.country, zip: g.zip,
     save_the_date: g.saveTheDate, invite_sent: g.inviteSent, notes: g.notes,
   }),
