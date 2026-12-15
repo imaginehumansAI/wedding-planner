@@ -1,0 +1,84 @@
+// End-to-end check of the main flows in a real browser, against the local mock database.
+// Run with: npm run e2e   (builds, starts the mock and the app, then runs this file)
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+
+const BASE = process.env.BASE_URL ?? "http://localhost:3005";
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+const errors = [];
+p.on("pageerror", (e) => errors.push(e.message));
+const table = (name) => p.locator(".tables .card").filter({ has: p.locator("h3", { hasText: new RegExp(`^${name}$`) }) });
+const step = (name) => console.log(`✓ ${name}`);
+
+try {
+  await p.goto(`${BASE}/`);
+  await p.waitForURL(/\/login$/);
+  step("signed-out visitors go to the login page");
+
+  await p.fill("input[type=password]", "wrong");
+  await p.click("button.btn");
+  assert.match(await p.locator(".form-error").textContent(), /isn't right/);
+  step("wrong password is refused");
+
+  await p.fill("input[type=password]", "test-pass");
+  await p.click("button.btn");
+  await p.waitForSelector(".hero .names");
+  await p.waitForTimeout(700);
+  assert.match(await p.locator(".hero .names").textContent(), /Malithi.*Timal/s);
+  step("right password opens the home page");
+
+  await p.goto(`${BASE}/#guests`);
+  await p.waitForTimeout(500);
+  await p.click("text=Add guest");
+  await p.fill("#f-name", "Test Cousin");
+  await p.selectOption("#f-rsvp", "Yes");
+  await p.fill("#f-children", "1");
+  await p.selectOption("#f-tableId", { label: "Table 3" });
+  await p.click("dialog button:has-text('Save')");
+  await p.waitForTimeout(800);
+  await p.reload();
+  await p.waitForTimeout(800);
+  await p.goto(`${BASE}/#seating`);
+  await p.waitForTimeout(600);
+  assert.match(await table("Table 3").textContent(), /2 of 8 seats.*Test Cousin/s);
+  step("a new guest with a child takes 2 seats and is saved");
+
+  await p.click("text=Remove from table");
+  await p.waitForTimeout(600);
+  assert.equal(await p.locator("text=Worth a look").count(), 0);
+  step("a guest who declined can be taken off their table");
+
+  await p.click("[aria-label='Edit Table 4']");
+  await p.click("dialog button:has-text('Delete table')");
+  await p.click("dialog button.danger:has-text('Delete table')");
+  await p.waitForTimeout(600);
+  assert.match(await p.locator(".toast").textContent(), /Table 4 deleted/);
+  await p.click(".toast button");
+  await p.waitForTimeout(800);
+  assert.equal(await table("Table 4").count(), 1);
+  step("deleting a table can be undone");
+
+  await p.goto(`${BASE}/#budget`);
+  await p.waitForTimeout(500);
+  const owedBefore = await p.locator(".stat", { hasText: "Still to pay" }).locator(".v").textContent();
+  await p.click("text=Add expense");
+  await p.fill("#f-description", "Cake");
+  await p.fill("#f-actual", "-5");
+  await p.click("dialog button:has-text('Save')");
+  await p.waitForTimeout(300);
+  assert.equal(await p.locator("dialog[open]").count(), 1);
+  await p.fill("#f-actual", "850.5");
+  await p.fill("#f-paid", "200");
+  await p.click("dialog button:has-text('Save')");
+  await p.waitForTimeout(800);
+  const owedAfter = await p.locator(".stat", { hasText: "Still to pay" }).locator(".v").textContent();
+  const n = (s) => Number(s.replace(/[^0-9.]/g, ""));
+  assert.equal(Math.round((n(owedAfter) - n(owedBefore)) * 100) / 100, 650.5);
+  step("a new expense updates what is still to pay (actual - paid)");
+
+  assert.deepEqual(errors, []);
+  step("no errors in the page");
+} finally {
+  await b.close();
+}
