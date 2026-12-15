@@ -103,6 +103,25 @@ try {
   assert.match(await p.locator(".toast").textContent(), new RegExp(`${who} is at`));
   step("seating: pick a guest then a table, remove, and the phone 'tap a table' banner");
 
+  await p.setViewportSize({ width: 1440, height: 1000 });
+  await p.waitForTimeout(300);
+  await p.click(".sd button.bridal.add");
+  await p.waitForTimeout(800);
+  assert.match(await p.locator(".toast").textContent(), /Bridal table added/);
+  assert.match(await panel().textContent(), /Bridal table.*2 of 10 seats taken.*Malithi & Timal/s);
+  const next = (await p.locator(".to-seat-row .txt b").first().textContent()).trim();
+  await p.locator(".to-seat-row").first().click();
+  await p.click(".sd button.bridal");
+  await p.waitForTimeout(800);
+  assert.match(await p.locator(".toast").textContent(), new RegExp(`${next} is at Bridal table`));
+  assert.match(await p.locator(".sd button.bridal").getAttribute("aria-label"), /Bridal table, 3 of 10 seats taken/);
+  await p.reload();
+  await p.waitForTimeout(1000);
+  assert.match(await p.locator(".sd button.bridal").getAttribute("aria-label"), /3 of 10 seats taken/);
+  assert.equal(await p.locator(".sd .rtable[aria-label^='Bridal table']").count(), 0);
+  await p.setViewportSize({ width: 390, height: 844 });
+  step("bridal table: add it, the couple hold 2 seats, seat a guest there, and it is saved");
+
   await p.goto(`${BASE}/#budget`);
   await p.waitForTimeout(500);
   const owedBefore = await p.locator(".stat", { hasText: "Still to pay" }).locator(".v").textContent();
