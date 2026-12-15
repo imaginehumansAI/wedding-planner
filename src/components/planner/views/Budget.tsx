@@ -1,27 +1,49 @@
 "use client";
 import { useState } from "react";
-import { calcBudget, expenseBalance, formatDate, has, money, num } from "@/lib/calc";
+import { calcBudget, cents, expenseBalance, formatDate, has, isoDate, num, parseDate } from "@/lib/calc";
+import { budgetBreakdown, expenseStatus, fmt, type Status } from "@/lib/budget";
+
+type Filter = "" | Status | "over";
 import type { Expense } from "@/lib/types";
 import type { Field, Values } from "../FormDialog";
+import { IconPlus, IconSearch } from "../icons";
 import { newId, useStore } from "../store";
-import { Bar, PageHead, Stat } from "../ui";
 
 const blank = (): Expense => ({ id: newId(), description: "", category: "", due: null, planned: null, actual: null, paid: null, vendor: "", phone: "", address: "", notes: "" });
 const amt = (v: unknown) => (v === "" || v === null || v === undefined ? null : Number(v));
 
+const statusPill: Record<Status, [string, string]> = {
+  owing: ["rose", "Owing"],
+  overdue: ["over", "Overdue"],
+  paid: ["yes", "Paid"],
+  notbooked: ["grey", "Not booked"],
+};
+
+function DateChip({ iso, late }: { iso: string | null; late?: boolean }) {
+  const d = parseDate(iso);
+  return (
+    <span className={`date-chip${late ? " late" : ""}`} aria-hidden>
+      {d ? <><b>{d.getDate()}</b><small>{d.toLocaleDateString("en-AU", { month: "short" }).toUpperCase()}</small></> : <small>NO DATE</small>}
+    </span>
+  );
+}
+
 export default function Budget() {
-  const { data, save, remove, openForm, saveSettings } = useStore();
+  const { data, save, remove, openForm, saveSettings, toast } = useStore();
   const st = data.settings;
-  const m = (n: number) => money(n, st.currency);
+  const m = (n: number) => fmt(n, st.currency);
   const b = calcBudget(st, data.expenses);
-  const [sort, setSort] = useState<"added" | "category" | "owed">("added");
+  const k = budgetBreakdown(b.budget, data.expenses);
+  const today = isoDate(new Date());
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<Filter>("");
 
   const fields: Field[] = [
-    { k: "description", label: "What is it?", wide: true, required: true, placeholder: "Venue hire" },
+    { k: "description", label: "What is it?", wide: true, required: true, placeholder: "Venue and catering" },
     { k: "category", label: "Category", type: "select", options: ["", ...st.categories] },
-    { k: "due", label: "Payment due", type: "date" },
+    { k: "due", label: "Next payment due", type: "date" },
     { k: "planned", label: "Planned cost", type: "money" },
-    { k: "actual", label: "Actual cost", type: "money" },
+    { k: "actual", label: "Actual cost (leave empty until booked)", type: "money" },
     { k: "paid", label: "Amount paid", type: "money" },
     { k: "vendor", label: "Vendor" },
     { k: "phone", label: "Vendor phone", type: "tel" },
@@ -45,98 +67,239 @@ export default function Budget() {
       initial: { budget: st.budget || "" },
       onSubmit: (v) => saveSettings({ budget: num(v.budget) }),
     });
+  const markPaid = (e: Expense) => {
+    save("expenses", { ...e, paid: e.actual });
+    toast(`${e.description} marked as paid`, { label: "Undo", run: () => save("expenses", e) });
+  };
 
-  const rows = [...data.expenses].sort((a, c) =>
-    sort === "category" ? a.category.localeCompare(c.category) : sort === "owed" ? (expenseBalance(c) ?? 0) - (expenseBalance(a) ?? 0) : (a.createdAt ?? "").localeCompare(c.createdAt ?? ""),
+  const byAdded = [...data.expenses].sort((a, c) => (a.createdAt || "￿").localeCompare(c.createdAt || "￿"));
+  const status = new Map(data.expenses.map((e) => [e.id, expenseStatus(e, today)]));
+  const isOver = (e: Expense) => has(e.actual) && has(e.planned) && num(e.actual) > num(e.planned);
+  const count = (f: Filter) => data.expenses.filter((e) => (f === "over" ? isOver(e) : f === "owing" ? (expenseBalance(e) ?? 0) > 0 : !f || status.get(e.id) === f)).length;
+  const ql = q.trim().toLowerCase();
+  const rows = byAdded
+    .filter((e) => !ql || [e.description, e.category, e.vendor, e.notes].join(" ").toLowerCase().includes(ql))
+    .filter((e) => (filter === "over" ? isOver(e) : filter === "owing" ? (expenseBalance(e) ?? 0) > 0 : !filter || status.get(e.id) === filter));
+  const upcoming = data.expenses
+    .filter((e) => (expenseBalance(e) ?? 0) > 0)
+    .sort((a, c) => (a.due || "9999").localeCompare(c.due || "9999") || a.description.localeCompare(c.description));
+  const overdue = upcoming.filter((e) => status.get(e.id) === "overdue");
+  const nextUp = upcoming.filter((e) => status.get(e.id) !== "overdue");
+  const cats = b.byCategory.filter((c) => c.planned || c.actual);
+  const totalBar = Math.max(b.budget, k.paid + k.owed + k.notBooked, 1);
+  const w = (n: number) => `${(n / totalBar) * 100}%`;
+
+  const chips: [Filter, string][] = [["", "All"], ["owing", "Owing"], ["overdue", "Overdue"], ["paid", "Paid"], ["notbooked", "Not booked"], ["over", "Over plan"]];
+
+  const summary = (
+    <section className="card b-summary">
+      <div className="spread top">
+        <div>
+          <span className="k">Remaining budget</span>
+          <div className={`big${b.remaining < 0 ? " neg" : ""}`}>{m(b.remaining)}</div>
+          <span className="small muted">{b.budget ? <>of {m(b.budget)} planned budget</> : <button className="link" onClick={editBudget}>Set your planned budget</button>}</span>
+        </div>
+        {k.overCount > 0 && (
+          <button className="over-badge" onClick={() => setFilter("over")}>{k.overCount} item{k.overCount > 1 ? "s" : ""} over plan by {m(k.overBy)}</button>
+        )}
+      </div>
+      <div className="stack-bar" role="img" aria-label={`${m(k.paid)} paid, ${m(k.owed)} still to pay, ${m(k.notBooked)} not booked yet, ${m(k.free)} free`}>
+        {k.paid > 0 && <i className="paid" style={{ width: w(k.paid) }} />}
+        {k.owed > 0 && <i className="owed" style={{ width: w(k.owed) }} />}
+        {k.notBooked > 0 && <i className="nb" style={{ width: w(k.notBooked) }} />}
+      </div>
+      <div className="b-legend">
+        <div><span><i className="paid" />Paid</span><b>{m(k.paid)}</b></div>
+        <div><span><i className="owed" />Still to pay</span><b>{m(k.owed)}</b></div>
+        <div><span><i className="nb" />Not booked yet</span><b>{m(k.notBooked)}</b></div>
+        <div><span><i className="free" />Free</span><b>{m(k.free)}</b></div>
+      </div>
+    </section>
   );
-  const used = b.byCategory.filter((c) => c.planned || c.actual);
-  const maxCat = Math.max(1, ...used.map((c) => Math.max(c.planned, c.actual)));
 
-  return (
-    <div className="page">
-      <PageHead title="Budget" sub="Every cost, who it's with, and what's still owed.">
-        <button className="btn" onClick={() => edit()}>Add expense</button>
-      </PageHead>
+  const payRow = (e: Expense) => {
+    const late = status.get(e.id) === "overdue";
+    return (
+      <button key={e.id} className="pay-row" onClick={() => edit(e)}>
+        <DateChip iso={e.due} late={late} />
+        <span className="txt">
+          <b>{e.description}</b>
+          <small className={late ? "late" : ""}>{late ? `Overdue since ${formatDate(e.due)}` : e.due ? `Due ${formatDate(e.due)}` : "No due date yet"}</small>
+        </span>
+        <b className="num">{m(expenseBalance(e) ?? 0)}</b>
+      </button>
+    );
+  };
 
-      <div className="grid">
-        <div className="card stat">
-          <div className="k">Planned budget</div>
-          <div className="v num">{m(b.budget)}</div>
-          <button className="btn ghost sm" style={{ marginTop: 6, marginLeft: -16 }} onClick={editBudget}>Change budget</button>
-        </div>
-        <Stat label="Total spent" value={m(b.spent)} note="Sum of actual costs" />
-        <Stat label="Remaining budget" value={<span className={b.remaining < 0 ? "neg" : ""}>{m(b.remaining)}</span>} hi />
-        <Stat label="Still to pay" value={m(b.balance)} note={`${m(b.paid)} paid so far`} />
+  const categories = (
+    <section className="card b-cats">
+      <div className="spread">
+        <h3>By category</h3>
+        <div className="b-cat-key"><span><i className="pl" />Planned</span><span><i className="ac" />Actual</span><span><i className="ov" />Over plan</span></div>
       </div>
-
-      <div className="card">
-        <div className="brow" style={{ gridTemplateColumns: "minmax(0,6em) minmax(0,1fr) auto" }}>
-          <b>Spent</b>
-          <Bar value={b.spent} max={b.budget} over={b.overBudget} label="Budget spent" />
-          <b className="num">{b.budget ? `${b.percentSpent}%` : "No budget set"}</b>
-        </div>
-        {b.overBudget && <p className="small neg" style={{ marginTop: 6 }}>You&apos;re {m(b.spent - b.budget)} over budget.</p>}
-      </div>
-
-      <section className="stack">
-        <div className="spread">
-          <h2>Expenses</h2>
-          <select className="input" style={{ width: "auto", minHeight: 40, borderRadius: 999 }} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort expenses">
-            <option value="added">Order added</option>
-            <option value="category">Category</option>
-            <option value="owed">Most owed first</option>
-          </select>
-        </div>
-        <div className="rows">
-          {rows.length === 0 && <p className="empty" style={{ padding: 20 }}>No expenses yet. Add your first one.</p>}
-          {rows.map((e) => {
-            const bal = expenseBalance(e);
+      {cats.length === 0 ? (
+        <p className="empty">Add expenses to see each category.</p>
+      ) : (
+        <div className="cat-grid">
+          {cats.map((c) => {
+            const over = c.planned > 0 && c.actual > c.planned;
+            const pctW = c.planned > 0 ? Math.min(100, (c.actual / c.planned) * 100) : c.actual > 0 ? 100 : 0;
             return (
-              <div key={e.id} className="rowi click" role="button" tabIndex={0} onClick={() => edit(e)} onKeyDown={(k) => k.key === "Enter" && edit(e)}>
-                <div>
-                  <div className="title">{e.description || "(no description)"}</div>
-                  <div className="meta">{[e.category, e.vendor, e.due ? `Due ${formatDate(e.due)}` : ""].filter(Boolean).join(" · ") || "No category"}</div>
-                  <div className="meta">Planned {has(e.planned) ? m(num(e.planned)) : "-"} · Paid {has(e.paid) ? m(num(e.paid)) : "-"}</div>
-                </div>
-                <div className="end">
-                  <div className="title num">{has(e.actual) ? m(num(e.actual)) : "-"}</div>
-                  {bal !== null && (bal > 0 ? <span className="pill wait">{m(bal)} owed</span> : <span className="pill yes">Paid</span>)}
-                </div>
+              <div key={c.category} className="cat-row">
+                <div className="spread"><b>{c.category}</b><span className="small num"><b className={over ? "warn" : ""}>{m(c.actual)}</b> <span className="muted">of {m(c.planned)}</span></span></div>
+                <div className="cat-bar" role="img" aria-label={`${c.category}: ${m(c.actual)} of ${m(c.planned)} planned`}><i className={over ? "ov" : "ac"} style={{ width: `${pctW}%` }} /></div>
               </div>
             );
           })}
-          {rows.length > 0 && (
-            <div className="rows-foot num"><span>Total</span><span>Planned {m(b.planned)} · Actual {m(b.actual)} · Owed {m(b.balance)}</span></div>
-          )}
         </div>
-      </section>
+      )}
+    </section>
+  );
 
-      <section className="two">
-        <div className="card">
-          <h3>By category</h3>
-          {used.length === 0 ? (
-            <p className="empty">Add expenses to see each category.</p>
-          ) : (
-            <ul className="list">
-              {used.map((c) => (
-                <li key={c.category} style={{ display: "grid", gap: 6, justifyContent: "stretch" }}>
-                  <div className="spread"><b>{c.category}</b><span className={`small num ${c.difference < 0 ? "neg" : "muted"}`}>{c.difference < 0 ? `${m(-c.difference)} over plan` : `${m(c.difference)} under plan`}</span></div>
-                  <div className="small muted num">Planned {m(c.planned)} · Actual {m(c.actual)}</div>
-                  <Bar value={c.actual} max={maxCat} over={c.actual > c.planned && c.planned > 0} label={`${c.category} actual`} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="card">
-          <h3>Planned vs actual</h3>
-          <div className="inset small num" style={{ display: "grid", gap: 6 }}>
-            <div className="spread"><span>Total planned</span><b>{m(b.planned)}</b></div>
-            <div className="spread"><span>Total actual</span><b>{m(b.actual)}</b></div>
-            <div className="spread"><span>Difference</span><b className={b.planned - b.actual < 0 ? "neg" : ""}>{m(b.planned - b.actual)}</b></div>
+  return (
+    <div className="page budget-page">
+      {/* Desktop */}
+      <div className="bd">
+        <div className="page-head">
+          <div>
+            <h1>Budget</h1>
+            <p className="muted">Every cost, who it&apos;s with, and what&apos;s still owed.</p>
+          </div>
+          <div className="row">
+            <button className="btn secondary" onClick={editBudget}>Change budget</button>
+            <button className="btn" onClick={() => edit()}>+ Add expense</button>
           </div>
         </div>
-      </section>
+
+        <div className="b-top">
+          {summary}
+          <section className="card b-upcoming">
+            <div className="spread"><h3>Upcoming payments</h3><span className="small muted">{m(k.owed)} owed</span></div>
+            {upcoming.length === 0 && <p className="small muted" style={{ marginTop: 12 }}>Nothing owed right now.</p>}
+            <div className="pay-list">{upcoming.slice(0, 5).map(payRow)}</div>
+            {upcoming.length > 5 && <button className="btn ghost sm" onClick={() => setFilter("owing")}>See all {upcoming.length}</button>}
+          </section>
+        </div>
+
+        <div className="g-filters">
+          <label className="searchbox">
+            <IconSearch />
+            <input type="search" placeholder="Search expenses or category" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search expenses" />
+          </label>
+          <div className="seg" role="group" aria-label="Filter expenses">
+            {chips.map(([f, label]) => (
+              <button key={label} className="seg-btn" aria-pressed={filter === f} onClick={() => setFilter(f)}>{label} <span className="n">{count(f)}</span></button>
+            ))}
+          </div>
+        </div>
+
+        <div className="btable" role="table" aria-label="Expenses">
+          <div className="bt-row bt-head" role="row">
+            <span role="columnheader">Expense</span>
+            <span role="columnheader" className="r">Planned</span>
+            <span role="columnheader" className="r">Actual</span>
+            <span role="columnheader">Paid</span>
+            <span role="columnheader" className="r">Still owed</span>
+            <span role="columnheader">Next due</span>
+            <span role="columnheader">Status</span>
+          </div>
+          {rows.length === 0 && <p className="empty" style={{ padding: 24 }}>{data.expenses.length ? "No expenses match." : "No expenses yet. Add your first one."}</p>}
+          {rows.map((e) => {
+            const s = status.get(e.id)!;
+            const owed = expenseBalance(e) ?? 0;
+            const diff = has(e.actual) && has(e.planned) ? cents(num(e.actual) - num(e.planned)) : null;
+            const paidPct = has(e.actual) && num(e.actual) > 0 ? Math.min(100, (num(e.paid) / num(e.actual)) * 100) : 0;
+            return (
+              <button key={e.id} className="bt-row" role="row" onClick={() => edit(e)}>
+                <span role="cell" className="what"><b>{e.description || "(no description)"}</b><small>{e.category || "No category"}</small></span>
+                <span role="cell" className="r muted num">{has(e.planned) ? m(num(e.planned)) : "–"}</span>
+                <span role="cell" className="r num">
+                  {has(e.actual) ? (
+                    <>
+                      <b>{m(num(e.actual))}</b>
+                      {diff !== null && diff !== 0 && <small className={diff > 0 ? "warn" : "pos"}>{diff > 0 ? `+${m(diff)} over` : `${m(-diff)} under`}</small>}
+                    </>
+                  ) : (
+                    <span className="muted strong">Quote needed</span>
+                  )}
+                </span>
+                <span role="cell" className="paidcell num"><span className="pbar"><i style={{ width: `${paidPct}%` }} /></span><span className="muted">{m(num(e.paid))}</span></span>
+                <span role="cell" className="r num">{owed > 0 ? <b>{m(owed)}</b> : <span className="faint strong">Nothing</span>}</span>
+                <span role="cell" className={s === "overdue" ? "late" : owed > 0 ? "" : "faint"}>{owed > 0 ? (e.due ? formatDate(e.due) : "Not set") : "None"}</span>
+                <span role="cell"><span className={`pill ${statusPill[s][0]}`}>{statusPill[s][1]}</span></span>
+              </button>
+            );
+          })}
+          {rows.length > 0 && (
+            <div className="bt-row bt-foot" role="row">
+              <span role="cell"><b>Total · {rows.length} item{rows.length > 1 ? "s" : ""}</b></span>
+              <span role="cell" className="r muted num"><b>{m(rows.reduce((a, e) => a + num(e.planned), 0))}</b></span>
+              <span role="cell" className="r num"><b>{m(rows.reduce((a, e) => a + num(e.actual), 0))}</b></span>
+              <span role="cell" className="r num pos"><b>{m(rows.reduce((a, e) => a + num(e.paid), 0))}</b></span>
+              <span role="cell" className="r num owedc"><b>{m(rows.reduce((a, e) => a + Math.max(0, expenseBalance(e) ?? 0), 0))}</b></span>
+              <span role="cell" />
+              <span role="cell" />
+            </div>
+          )}
+        </div>
+
+        {categories}
+      </div>
+
+      {/* Phone */}
+      <div className="bm">
+        <div className="spread">
+          <h1>Budget</h1>
+          <button className="round-add" aria-label="Add expense" onClick={() => edit()}><IconPlus /></button>
+        </div>
+        {summary}
+        {overdue.map((e) => (
+          <div key={e.id} className="overdue-card">
+            <button className="txt" onClick={() => edit(e)}>
+              <b>{e.description} · {m(expenseBalance(e) ?? 0)}</b>
+              <small>Overdue since {formatDate(e.due)}</small>
+            </button>
+            <button className="btn secondary xs" onClick={() => markPaid(e)}>Mark paid</button>
+          </div>
+        ))}
+        {nextUp.length > 0 && (
+          <section>
+            <h2 className="overline">Next payments</h2>
+            <div className="pay-list">{nextUp.map(payRow)}</div>
+          </section>
+        )}
+        <section>
+          <h2 className="overline">By category</h2>
+          {cats.length === 0 && <p className="empty">Add expenses to see each category.</p>}
+          {cats.map((c) => {
+            const over = c.planned > 0 && c.actual > c.planned;
+            const pctW = c.planned > 0 ? Math.min(100, (c.actual / c.planned) * 100) : c.actual > 0 ? 100 : 0;
+            return (
+              <div key={c.category} className="cat-row">
+                <div className="spread"><b>{c.category}</b><span className="small num"><b className={over ? "warn" : ""}>{m(c.actual)}</b> <span className="muted">of {m(c.planned)}</span></span></div>
+                <div className="cat-bar"><i className={over ? "ov" : "ac"} style={{ width: `${pctW}%` }} /></div>
+              </div>
+            );
+          })}
+        </section>
+        <section>
+          <div className="spread"><h2 className="overline">All expenses · {data.expenses.length}</h2><button className="btn ghost xs" onClick={editBudget}>Change budget</button></div>
+          {byAdded.length === 0 && <p className="empty">No expenses yet. Tap + to add one.</p>}
+          {byAdded.map((e) => {
+            const s = status.get(e.id)!;
+            const owed = expenseBalance(e) ?? 0;
+            return (
+              <button key={e.id} className="exp-row" onClick={() => edit(e)}>
+                <span className="txt"><b>{e.description || "(no description)"}</b><small>{e.category || "No category"} · {has(e.actual) ? `${m(num(e.actual))} actual` : "Quote needed"}</small></span>
+                <span className="end">
+                  {owed > 0 ? <b className="num">{m(owed)}</b> : null}
+                  <span className={`pill ${statusPill[s][0]}`}>{statusPill[s][1]}</span>
+                </span>
+              </button>
+            );
+          })}
+        </section>
+      </div>
     </div>
   );
 }
