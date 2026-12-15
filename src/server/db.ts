@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_SETTINGS } from "@/lib/constants";
-import type { CollectionName, DayEvent, Expense, Guest, PlannerData, SeatingTable, Settings, Task } from "@/lib/types";
+import type { Activity, CollectionName, DayEvent, Expense, Guest, PlannerData, SeatingTable, Settings, Task } from "@/lib/types";
 
 let client: SupabaseClient | null = null;
 
@@ -60,7 +60,7 @@ export const mapFromDb = {
   }),
   tasks: (r: Row): Task => ({
     id: String(r.id), text: String(r.text ?? ""), phase: (r.phase as Task["phase"]) ?? "p24",
-    due: (r.due as string) ?? null, done: !!r.done, createdAt: String(r.created_at ?? ""),
+    due: (r.due as string) ?? null, done: !!r.done, owner: (r.owner as Task["owner"]) ?? "", createdAt: String(r.created_at ?? ""),
   }),
   events: (r: Row): DayEvent => ({
     id: String(r.id), section: (r.section as DayEvent["section"]) ?? "pre", time: String(r.time ?? ""),
@@ -83,7 +83,7 @@ export const mapToDb = {
     save_the_date: g.saveTheDate, invite_sent: g.inviteSent, notes: g.notes,
   }),
   tables: (t: Partial<SeatingTable>): Row => ({ id: t.id, name: t.name, capacity: t.capacity, sort_order: t.sortOrder, notes: t.notes }),
-  tasks: (t: Partial<Task>): Row => ({ id: t.id, text: t.text, phase: t.phase, due: t.due, done: t.done }),
+  tasks: (t: Partial<Task>): Row => ({ id: t.id, text: t.text, phase: t.phase, due: t.due, done: t.done, owner: t.owner }),
   events: (e: Partial<DayEvent>): Row => ({ id: e.id, section: e.section, time: e.time, event: e.event, notes: e.notes }),
 };
 
@@ -95,13 +95,14 @@ function fail(what: string, error: { message: string } | null): never {
 
 export async function loadAll(): Promise<PlannerData> {
   const c = db();
-  const [settings, expenses, guests, tables, tasks, events] = await Promise.all([
+  const [settings, expenses, guests, tables, tasks, events, activity] = await Promise.all([
     c.from("settings").select("*").eq("id", 1).maybeSingle(),
     c.from("expenses").select("*").order("created_at"),
     c.from("guests").select("*").order("name"),
     c.from("seating_tables").select("*").order("sort_order"),
     c.from("tasks").select("*").order("created_at"),
     c.from("events").select("*").order("time"),
+    c.from("activity").select("*").order("created_at", { ascending: false }).limit(20),
   ]);
   for (const [name, r] of Object.entries({ settings, expenses, guests, tables, tasks, events })) if (r.error) fail(`Loading ${name}`, r.error);
   return {
@@ -111,7 +112,19 @@ export async function loadAll(): Promise<PlannerData> {
     tables: (tables.data ?? []).map(mapFromDb.tables),
     tasks: (tasks.data ?? []).map(mapFromDb.tasks),
     events: (events.data ?? []).map(mapFromDb.events),
+    // The change log is a nice-to-have: if it can't be read, the planner still opens.
+    activity: activity.error ? [] : (activity.data ?? []).map(activityFromDb),
   };
+}
+
+const activityFromDb = (r: Row): Activity => ({
+  id: String(r.id), who: (r.who as Activity["who"]) ?? "", text: String(r.text ?? ""), createdAt: String(r.created_at ?? ""),
+});
+
+export async function addActivity(who: Activity["who"], text: string): Promise<Activity> {
+  const { data, error } = await db().from("activity").insert({ who, text }).select().single();
+  if (error) fail("Saving the change log", error);
+  return activityFromDb(data);
 }
 
 export async function saveSettings(s: Settings): Promise<Settings> {
@@ -141,7 +154,7 @@ export async function deleteRow(collection: CollectionName, id: string) {
 }
 
 /** Restore a backup: replace (delete rows not in the backup) or merge (add and update only). */
-export async function importData(data: PlannerData, mode: "replace" | "merge") {
+export async function importData(data: Omit<PlannerData, "activity">, mode: "replace" | "merge") {
   await saveSettings(data.settings);
   // Tables first so guests can point at them.
   const order: CollectionName[] = ["tables", "guests", "expenses", "tasks", "events"];

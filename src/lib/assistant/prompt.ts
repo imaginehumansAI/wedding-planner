@@ -109,7 +109,7 @@ export function buildPlannerContext(data: PlannerData, now = new Date()): string
   push("", `# Checklist (${t.done} of ${t.total} done, ${t.pct}%)`);
   for (const p of t.phases.filter((p) => p.total)) {
     push(`## ${p.label} (${p.done}/${p.total})`);
-    for (const k of data.tasks.filter((k) => k.phase === p.key && k.text.trim())) push(`- [${k.done ? "x" : " "}] ${k.text}${k.due ? ` (due ${formatDate(k.due)})` : ""}`);
+    for (const k of data.tasks.filter((k) => k.phase === p.key && k.text.trim())) push(`- [${k.done ? "x" : " "}] ${k.text}${k.due ? ` (due ${formatDate(k.due)})` : ""}${k.owner ? ` [${k.owner === "Bride" ? data.settings.bride || "Bride" : k.owner === "Groom" ? data.settings.groom || "Groom" : "both"}]` : ""}`);
   }
 
   push("", "# Wedding day schedule");

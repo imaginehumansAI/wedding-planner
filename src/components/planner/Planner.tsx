@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import type { CollectionName, PlannerData, RowOf, Settings } from "@/lib/types";
+import type { CollectionName, Person, PlannerData, RowOf, Settings } from "@/lib/types";
+import { describeRemove, describeSave, describeSettings } from "@/lib/activity";
+import { readWho, writeWho } from "./people";
 import { api } from "./api";
 import { StoreContext, type Store, type ViewKey } from "./store";
 import { ConfirmDialog, FormDialog, type FormSpec } from "./FormDialog";
@@ -31,6 +33,12 @@ export default function Planner() {
   const [loadError, setLoadError] = useState("");
   const [view, setView] = useState<ViewKey>("home");
   const [moreOpen, setMoreOpen] = useState(false);
+  // Read on first render: the planner shows "Opening…" until data loads, so server and browser markup still match.
+  const [who, setWhoState] = useState<Person>(() => (typeof window === "undefined" ? "" : readWho()));
+  const setWho = useCallback((p: Person) => {
+    writeWho(p);
+    setWhoState(p);
+  }, []);
   const [saving, setSaving] = useState(0);
   const [form, setForm] = useState<FormSpec | null>(null);
   const [confirm, setConfirm] = useState<ConfirmOpts | null>(null);
@@ -101,9 +109,20 @@ export default function Planner() {
         return { ...d, [c]: list };
       });
 
+    // Add a line to "Recent changes". Best effort: a failed log never undoes or blocks a save.
+    const log = (text: string) => {
+      if (!text) return;
+      api.activity(who, text).then(
+        (a) => setData((d) => (d ? { ...d, activity: [a, ...d.activity].slice(0, 20) } : d)),
+        () => {},
+      );
+    };
+
     const s: Store = {
       data,
       go,
+      who,
+      setWho,
       toast,
       openForm: setForm,
       confirm: setConfirm,
@@ -114,6 +133,7 @@ export default function Planner() {
         try {
           const saved = await track(api.save<RowOf<typeof c>>(c, rows));
           upsertLocal(c, saved);
+          log(describeSave(c, rows, data));
         } catch (e) {
           toast(e instanceof Error ? e.message : "That didn't save.");
           refresh();
@@ -131,6 +151,7 @@ export default function Planner() {
         });
         try {
           await track(api.remove(c, id));
+          log(describeRemove(c, old));
           if (old)
             toast(`${label ?? "Item"} deleted`, {
               label: "Undo",
@@ -150,6 +171,7 @@ export default function Planner() {
         try {
           const saved = await track(api.settings(next));
           setData((d) => (d ? { ...d, settings: saved } : d));
+          log(describeSettings(data.settings, saved));
         } catch (e) {
           toast(e instanceof Error ? e.message : "That didn't save.");
           refresh();
@@ -182,11 +204,11 @@ export default function Planner() {
 
   return (
     <StoreContext.Provider value={store}>
-      <div className="shell">
+      <div className={`shell${view === "home" ? " on-home" : ""}`}>
         <header className="topbar">
           <div className="wrap">
             <button className="brand" style={{ background: "none", border: 0, cursor: "pointer" }} onClick={() => go("home")}>
-              M &amp; T
+              M&amp;T
             </button>
             <nav className="nav-desktop" aria-label="Sections">
               {VIEWS.map((v) => (

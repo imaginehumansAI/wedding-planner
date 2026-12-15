@@ -12,7 +12,7 @@ export const guest = (o: Partial<Guest>): Guest => ({
   email: "", phone: "", address: "", state: "", country: "Australia", zip: "", saveTheDate: false, inviteSent: false, notes: "", ...o,
 });
 export const table = (o: Partial<SeatingTable>): SeatingTable => ({ id: crypto.randomUUID(), name: "", capacity: null, sortOrder: 0, notes: "", ...o });
-export const task = (o: Partial<Task>): Task => ({ id: crypto.randomUUID(), text: "", phase: "p24", due: null, done: false, ...o });
+export const task = (o: Partial<Task>): Task => ({ id: crypto.randomUUID(), text: "", phase: "p24", due: null, done: false, owner: "", ...o });
 
 export function samplePlanner(): PlannerData {
   const t1 = table({ id: "t1", name: "Table 1", capacity: 10, sortOrder: 1 });
@@ -33,5 +33,6 @@ export function samplePlanner(): PlannerData {
     ],
     tasks: [task({ text: "Book the venue", done: true }), task({ text: "Book the photographer", phase: "p10" }), task({ text: "   " })],
     events: [{ id: "e1", section: "cer", time: "15:00", event: "Ceremony begins", notes: "" }],
+    activity: [],
   };
 }

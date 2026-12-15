@@ -24,9 +24,9 @@ try {
 
   await p.fill("input[type=password]", "test-pass");
   await p.click("button.btn");
-  await p.waitForSelector(".hero .names");
+  await p.waitForSelector(".home-hero .hh-names");
   await p.waitForTimeout(700);
-  assert.match(await p.locator(".hero .names").textContent(), /Malithi.*Timal/s);
+  assert.match(await p.locator(".home-hero .hh-names").textContent(), /Malithi.*Timal/s);
   step("right password opens the home page");
 
   await p.goto(`${BASE}/#guests`);
@@ -159,6 +159,38 @@ try {
   assert.equal(await p.locator(".overdue-card:has-text('Florist deposit')").count(), 0);
   assert.match(await p.locator(".exp-row", { hasText: "Florist deposit" }).textContent(), /Paid/);
   step("budget: an overdue payment shows up, and 'Mark paid' clears it");
+
+  // Home page: who is this, overdue alert, ticking a step, recent changes.
+  await p.setViewportSize({ width: 1440, height: 1000 });
+  await p.click(".bd button:has-text('Add expense')");
+  await p.fill("#f-description", "Videographer");
+  await p.fill("#f-actual", "3800");
+  await p.fill("#f-due", "2026-12-10");
+  await p.click("dialog button:has-text('Save')");
+  await p.waitForTimeout(800);
+  await p.goto(`${BASE}/`);
+  await p.waitForTimeout(800);
+  assert.equal(await p.locator(".countdown > div").count(), 3);
+  await p.click(".who-pick button:has-text('Timal')");
+  assert.match(await p.locator(".hh-hello").textContent(), /, Timal$/);
+  assert.match(await p.locator(".attn-list .alert").textContent(), /Videographer payment is overdue.*A\$3,800/s);
+  assert.match(await p.locator(".home-cards").textContent(), /A\$.*still owed · 1 overdue/s);
+  const firstStep = (await p.locator(".home-two .step b").first().textContent()).trim();
+  await p.click(".home-two .step .step-check >> nth=0");
+  await p.waitForTimeout(1200);
+  assert.ok(!(await p.locator(".home-two .steps").textContent()).includes(firstStep));
+  const changes = await p.locator(".changes").textContent();
+  assert.match(changes, new RegExp(`Timal.*ticked off “${firstStep}”`, "s"));
+  assert.match(changes, /added Videographer for A\$3,800/);
+  await p.reload();
+  await p.waitForTimeout(900);
+  assert.match(await p.locator(".hh-hello").textContent(), /, Timal$/);
+  assert.match(await p.locator(".changes li").first().textContent(), /Timal.*ticked off/s);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForTimeout(300);
+  assert.match(await p.locator(".overdue-banner").textContent(), /Videographer payment overdue/);
+  assert.equal(await p.locator(".home-tiles .tile-h").count(), 4);
+  step("home: countdown, who's this, overdue alert, tick a next step, recent changes saved");
 
   assert.deepEqual(errors, []);
   step("no errors in the page");

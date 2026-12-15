@@ -91,6 +91,12 @@ export const taskSchema = z.object({
   phase: z.enum(PHASE_KEYS as [string, ...string[]]).default("p24"),
   due: dateOrNull.default(null),
   done: z.boolean().default(false),
+  owner: z.enum(["", "Bride", "Groom", "Both"]).default(""),
+});
+
+export const activitySchema = z.object({
+  who: z.enum(["", "Bride", "Groom"]).default(""),
+  text: z.string().trim().min(1).max(300),
 });
 
 export const eventSchema = z.object({

@@ -14,9 +14,9 @@ const db = {
     { id: "x3", description: "Flowers", category: "Flowers & Decoration", planned: 3000, actual: null, paid: null, vendor: "", due: null, phone: "", address: "", notes: "", created_at: "2026-12-03" },
   ],
   tasks: [
-    { id: "k1", text: "Book the venue", phase: "p24", due: null, done: true, created_at: "2026-12-01" },
-    { id: "k2", text: "Book the photographer", phase: "p10", due: "2027-01-10", done: false, created_at: "2026-12-01" },
-    { id: "k3", text: "Send save-the-dates", phase: "p8", due: "2027-03-20", done: false, created_at: "2026-12-01" },
+    { id: "k1", text: "Book the venue", phase: "p24", due: null, done: true, owner: "", created_at: "2026-12-01" },
+    { id: "k2", text: "Book the photographer", phase: "p10", due: "2027-01-10", done: false, owner: "Both", created_at: "2026-12-01" },
+    { id: "k3", text: "Send save-the-dates", phase: "p8", due: "2027-03-20", done: false, owner: "Bride", created_at: "2026-12-01" },
   ],
   events: [{ id: "e1", section: "cer", time: "15:00", event: "Ceremony begins", notes: "Garden lawn", created_at: "2026-12-01" }],
 };
@@ -34,6 +34,7 @@ http.createServer((req, res) => {
       let r = rows;
       const id = u.searchParams.get("id");
       if (id?.startsWith("eq.")) r = r.filter((x) => String(x.id) === id.slice(3));
+      if (table === "activity") r = [...r].reverse().slice(0, 20);
       return one ? (r[0] ? send(200, r[0]) : send(406, { message: "none" })) : send(200, r);
     }
     if (req.method === "POST") {

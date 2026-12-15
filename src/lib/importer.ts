@@ -13,7 +13,7 @@ const idOf = (v: unknown) => s(v).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) ||
 const list = (o: Loose, k: string): Loose[] => (Array.isArray(o[k]) ? (o[k] as Loose[]).filter((x) => x && typeof x === "object") : []);
 
 export interface ImportResult {
-  data: Omit<PlannerData, "settings"> & { settings: PlannerData["settings"] };
+  data: Omit<PlannerData, "activity">;
   skipped: number;
 }
 
@@ -80,7 +80,7 @@ export function fromPrototypeBackup(o: Loose): ImportResult {
 
   const tasks = list(o, "tasks")
     .filter((t) => s(t.text).trim())
-    .map((t) => parse(collectionSchemas.tasks, { id: idOf(t.id), text: s(t.text), phase: s(t.phase) || "p24", due: s(t.due) || null, done: !!t.done }))
+    .map((t) => parse(collectionSchemas.tasks, { id: idOf(t.id), text: s(t.text), phase: s(t.phase) || "p24", due: s(t.due) || null, done: !!t.done, owner: ["Bride", "Groom", "Both"].includes(s(t.owner)) ? s(t.owner) : "" }))
     .filter((x): x is NonNullable<typeof x> => !!x);
 
   const events = list(o, "events")

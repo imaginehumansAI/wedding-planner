@@ -7,11 +7,13 @@ import { api } from "../api";
 import { downloadFile } from "../download";
 import { useStore } from "../store";
 import { PageHead } from "../ui";
+import { personName } from "../people";
+import type { Person } from "@/lib/types";
 
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
 export default function SettingsView() {
-  const { data, saveSettings, toast, confirm, replaceAll } = useStore();
+  const { data, saveSettings, toast, confirm, replaceAll, who, setWho } = useStore();
   const st = data.settings;
   const [f, setF] = useState({ ...st, weddingDate: st.weddingDate ?? "", categories: st.categories.join("\n"), meals: st.meals.join("\n"), diets: st.diets.join("\n") });
   const [busy, setBusy] = useState(false);
@@ -96,6 +98,12 @@ export default function SettingsView() {
         <div className="card">
           <h3>Signing in</h3>
           <p className="small muted">The password is set in Vercel as APP_PASSWORD. Changing it there signs everyone out.</p>
+          <p className="small muted" style={{ marginTop: 12 }}>Who uses this device? It sets the home page greeting and the name on recent changes.</p>
+          <div className="chips" style={{ marginTop: 8 }}>
+            {(["Bride", "Groom"] as Person[]).map((p) => (
+              <button key={p} className="chip" aria-pressed={who === p} onClick={() => setWho(who === p ? "" : p)}>{personName(st, p)}</button>
+            ))}
+          </div>
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn secondary" onClick={async () => { await api.logout(); window.location.href = "/login"; }}>Sign out</button>
           </div>
