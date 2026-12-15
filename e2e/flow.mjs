@@ -122,10 +122,12 @@ try {
   await p.setViewportSize({ width: 390, height: 844 });
   step("bridal table: add it, the couple hold 2 seats, seat a guest there, and it is saved");
 
+  await p.setViewportSize({ width: 1440, height: 1000 });
   await p.goto(`${BASE}/#budget`);
   await p.waitForTimeout(500);
-  const owedBefore = await p.locator(".stat", { hasText: "Still to pay" }).locator(".v").textContent();
-  await p.click("text=Add expense");
+  const owedNow = () => p.locator(".bd .b-legend div", { hasText: "Still to pay" }).locator("b").textContent();
+  const owedBefore = await owedNow();
+  await p.click(".bd button:has-text('Add expense')");
   await p.fill("#f-description", "Cake");
   await p.fill("#f-actual", "-5");
   await p.click("dialog button:has-text('Save')");
@@ -135,10 +137,28 @@ try {
   await p.fill("#f-paid", "200");
   await p.click("dialog button:has-text('Save')");
   await p.waitForTimeout(800);
-  const owedAfter = await p.locator(".stat", { hasText: "Still to pay" }).locator(".v").textContent();
+  const owedAfter = await owedNow();
   const n = (s) => Number(s.replace(/[^0-9.]/g, ""));
   assert.equal(Math.round((n(owedAfter) - n(owedBefore)) * 100) / 100, 650.5);
+  assert.match(await p.locator(".bt-row", { hasText: "Cake" }).textContent(), /A\$650\.50.*Owing/s);
   step("a new expense updates what is still to pay (actual - paid)");
+
+  await p.click(".bd button:has-text('Add expense')");
+  await p.fill("#f-description", "Florist deposit");
+  await p.fill("#f-actual", "300");
+  await p.fill("#f-due", "2026-01-05");
+  await p.click("dialog button:has-text('Save')");
+  await p.waitForTimeout(800);
+  await p.click(".bd .seg-btn:has-text('Overdue')");
+  assert.equal(await p.locator(".bd .bt-row:not(.bt-head):not(.bt-foot)").count(), 1);
+  assert.match(await p.locator(".bd .bt-row", { hasText: "Florist deposit" }).textContent(), /Overdue/);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForTimeout(300);
+  await p.click(".overdue-card:has-text('Florist deposit') button:has-text('Mark paid')");
+  await p.waitForTimeout(800);
+  assert.equal(await p.locator(".overdue-card:has-text('Florist deposit')").count(), 0);
+  assert.match(await p.locator(".exp-row", { hasText: "Florist deposit" }).textContent(), /Paid/);
+  step("budget: an overdue payment shows up, and 'Mark paid' clears it");
 
   assert.deepEqual(errors, []);
   step("no errors in the page");
