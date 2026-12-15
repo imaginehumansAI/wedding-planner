@@ -30,7 +30,7 @@ try {
 
   await p.goto(`${BASE}/#guests`);
   await p.waitForTimeout(500);
-  await p.click("text=Add guest");
+  await p.click("[aria-label='Add guest']");
   await p.fill("#f-name", "Test Cousin");
   await p.selectOption("#f-rsvp", "Yes");
   await p.fill("#f-children", "1");
@@ -43,6 +43,26 @@ try {
   await p.waitForTimeout(600);
   assert.match(await table("Table 3").textContent(), /2 of 8 seats.*Test Cousin/s);
   step("a new guest with a child takes 2 seats and is saved");
+
+  await p.setViewportSize({ width: 1440, height: 1000 });
+  await p.goto(`${BASE}/#guests`);
+  await p.waitForTimeout(500);
+  await p.click(".attn button:has-text('Not seated yet')");
+  const shown = await p.locator(".gd .gt-row:not(.gt-head)").count();
+  assert.ok(shown >= 1);
+  assert.match(await p.locator(".gt-foot").textContent(), new RegExp(`Showing ${shown} of`));
+  await p.check(".gt-head input[type=checkbox]");
+  await p.click(".bulk button:has-text('Mark invite sent')");
+  await p.waitForTimeout(800);
+  assert.match(await p.locator(".toast").textContent(), new RegExp(`Invite marked sent for ${shown} guest`));
+  await p.click(".attn button:has-text('Not seated yet')");
+  await p.click(".attn button:has-text('Invite not sent')");
+  await p.waitForTimeout(300);
+  assert.doesNotMatch(await p.locator(".gtable").textContent(), /Ruwan|Emma|Nimal/);
+  await p.setViewportSize({ width: 390, height: 844 });
+  step("guests page: needs-attention filter and bulk 'mark invite sent' work");
+  await p.goto(`${BASE}/#seating`);
+  await p.waitForTimeout(600);
 
   await p.click("text=Remove from table");
   await p.waitForTimeout(600);

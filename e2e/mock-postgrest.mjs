@@ -7,7 +7,7 @@ const db = {
     ["Priya Perera","Bride","Yes",0,"t1","Fish","None","Malithi's aunt"],["Sunil and Kamala Perera","Bride","Yes",2,"t1","Chicken","Gluten Free","Malithi's parents"],
     ["Sam and Jo Lee","Groom","Yes",1,"t2","Beef","None","Uni friends"],["Alex Brown","Both","No",0,"t2","","",""],["Nimal Silva","Bride","",0,null,"Vegetarian","Vegetarian",""],
     ["Ruwan Fernando","Groom","Yes",0,null,"Fish","Nuts Free","Work friend"],["Emma Wilson","Both","",0,null,"","",""],
-  ].map(([name, side, rsvp, children, table_id, meal, diet, notes], i) => ({ id: "g" + i, name, side, rsvp, children, table_id, meal, diet, notes, email: "", phone: "", address: "", state: "", country: "Australia", zip: "", save_the_date: i < 4, invite_sent: i < 3, created_at: "2026-12-01" })),
+  ].map(([name, side, rsvp, children, table_id, meal, diet, notes], i) => ({ id: "g" + i, name, group_name: notes, side, rsvp, children, table_id, meal, diet, notes, email: "", phone: "", address: "", state: "", country: "Australia", zip: "", save_the_date: i < 4, invite_sent: i < 3, created_at: "2026-12-01" })),
   expenses: [
     { id: "x1", description: "Venue hire", category: "Venue", planned: 15000, actual: 16200, paid: 5000, vendor: "Yarra Valley Estate", due: "2027-06-01", phone: "", address: "", notes: "", created_at: "2026-12-01" },
     { id: "x2", description: "Photographer", category: "Photography", planned: 4500, actual: 4200, paid: 1000, vendor: "Lens & Light", due: null, phone: "", address: "", notes: "", created_at: "2026-12-02" },

@@ -4,7 +4,7 @@ import type { CollectionName, PlannerData, RowOf, Settings } from "@/lib/types";
 import { api } from "./api";
 import { StoreContext, type Store, type ViewKey } from "./store";
 import { ConfirmDialog, FormDialog, type FormSpec } from "./FormDialog";
-import { IconCheck, IconClock, IconGuests, IconHome, IconSettings, IconTable, IconWallet } from "./icons";
+import { IconCheck, IconClock, IconGuests, IconHome, IconMore, IconSettings, IconTable, IconWallet } from "./icons";
 import Assistant from "./Assistant";
 import Home from "./views/Home";
 import Budget from "./views/Budget";
@@ -19,8 +19,8 @@ const VIEWS: { key: ViewKey; label: string; short: string; icon: () => React.Rea
   { key: "budget", label: "Budget", short: "Budget", icon: IconWallet, mobile: true },
   { key: "guests", label: "Guests", short: "Guests", icon: IconGuests, mobile: true },
   { key: "seating", label: "Seating", short: "Seating", icon: IconTable, mobile: true },
-  { key: "checklist", label: "Checklist", short: "To do", icon: IconCheck, mobile: true },
-  { key: "day", label: "Wedding day", short: "Day", icon: IconClock, mobile: true },
+  { key: "checklist", label: "Checklist", short: "Checklist", icon: IconCheck, mobile: false },
+  { key: "day", label: "Wedding day", short: "Wedding day", icon: IconClock, mobile: false },
   { key: "settings", label: "Settings", short: "Settings", icon: IconSettings, mobile: false },
 ];
 
@@ -30,6 +30,7 @@ export default function Planner() {
   const [data, setData] = useState<PlannerData | null>(null);
   const [loadError, setLoadError] = useState("");
   const [view, setView] = useState<ViewKey>("home");
+  const [moreOpen, setMoreOpen] = useState(false);
   const [saving, setSaving] = useState(0);
   const [form, setForm] = useState<FormSpec | null>(null);
   const [confirm, setConfirm] = useState<ConfirmOpts | null>(null);
@@ -195,9 +196,6 @@ export default function Planner() {
               ))}
             </nav>
             <span className="status" role="status">{saving ? "Saving…" : "All changes saved"}</span>
-            <button className="icon-btn nav-settings-mobile" aria-label="Settings" onClick={() => go("settings")}>
-              <IconSettings />
-            </button>
           </div>
         </header>
         <main className="wrap">
@@ -210,7 +208,24 @@ export default function Planner() {
               {v.short}
             </button>
           ))}
+          <button aria-current={moreOpen || VIEWS.some((v) => !v.mobile && v.key === view) ? "page" : undefined} aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
+            <IconMore />
+            More
+          </button>
         </nav>
+        {moreOpen && (
+          <>
+            <div className="more-scrim" onClick={() => setMoreOpen(false)} />
+            <div className="more-menu" role="menu" aria-label="More sections">
+              {VIEWS.filter((v) => !v.mobile).map((v) => (
+                <button key={v.key} role="menuitem" aria-current={view === v.key ? "page" : undefined} onClick={() => { setMoreOpen(false); go(v.key); }}>
+                  <v.icon />
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <Assistant />
       </div>
       {form && <FormDialog key={form.title} spec={form} onClose={() => setForm(null)} />}

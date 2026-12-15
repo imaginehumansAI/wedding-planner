@@ -34,6 +34,7 @@ export interface Expense {
 export interface Guest {
   id: string;
   name: string;
+  group: string; // family or friend group, e.g. "Perera family"
   side: Side;
   children: number;
   tableId: string | null;

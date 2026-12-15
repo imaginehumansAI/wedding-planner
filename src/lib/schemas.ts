@@ -48,6 +48,7 @@ export const expenseSchema = z.object({
 export const guestSchema = z.object({
   id: id.optional(),
   name: text(200),
+  group: text(120).default(""),
   side: z.enum(["", "Bride", "Groom", "Both"]).default(""),
   children: z.coerce.number().int().min(0).max(20).default(0),
   tableId: z.union([id, z.literal(""), z.null()]).transform((v) => v || null).default(null),
